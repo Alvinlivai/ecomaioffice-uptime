@@ -1,0 +1,46 @@
+name: Uptime ecomaioffice.nl
+
+# Elke 5 minuten: /health en de homepage moeten status 200 geven (timeout 10 s, 2 herkansingen).
+# Twee checks achter elkaar mis (60 s ertussen) = storing: issue met label "storing" + mail.
+# Weer online: issue dicht + mail. Publieke repo = gratis Actions-minuten.
+# Cron van GitHub kan een paar minuten later starten; dat is prima.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Ander adres testen (bijv. staging). Leeg = ecomaioffice.nl"
+        required: false
+        default: ""
+      dry_run:
+        description: "Droogloop: alleen laten zien wat er zou gebeuren"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: check.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check
+        env:
+          CHECK_BASE_URL: ${{ inputs.url }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_MAIL_TO: ${{ secrets.ALERT_MAIL_TO }}
+          ALERT_MAIL_FROM: ${{ secrets.ALERT_MAIL_FROM }}
+        run: node check.mjs
